@@ -177,3 +177,39 @@ test("server shares a snapshot across embeds, refreshes and only serves read-onl
   assert.equal((await fetch(api, { method: "POST" })).status, 405);
   assert.equal((await fetch(root + "/package.json")).status, 404);
 });
+
+test("cached API results expire without triggering a second exchange batch", async (t) => {
+  const { matrixServer } = await import("../dist/server.js");
+  const { demoSnapshot } = await import("../dist/demo.js");
+  let batches = 0;
+  const server = matrixServer(async () => {
+    batches++;
+    const frozen = demoSnapshot({ now: 10000 }, ["gateio", "kraken"]);
+    return frozen;
+  }, 60000);
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => server.close());
+  const api = "http://127.0.0.1:" + server.address().port + "/api/matrix.json";
+  for (let i = 0; i < 2; i++) {
+    const response = await (await fetch(api)).json();
+    assert.ok(response.quotes.every((q) => q.status === "stale"));
+    assert.equal(response.routes.length, 0);
+  }
+  assert.equal(batches, 1);
+});
+
+test("selected markets only and invalid options rejected before SDK requests", async (t) => {
+  const { clients, requests } = await fixture(t);
+  assert.throws(() => createFeed({ symbol: "../" }, clients));
+  assert.throws(() => createFeed({ fees: { kraken: "invalid" } }, clients));
+  const selected = await createFeed(
+    { exchanges: ["kucoin", "gateio"] },
+    clients,
+  )();
+  assert.deepEqual(
+    selected.quotes.map((q) => q.exchange),
+    ["kucoin", "gateio"],
+  );
+  assert.equal(Object.keys(requests).length, 2);
+});

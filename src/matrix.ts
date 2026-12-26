@@ -154,14 +154,25 @@ export function buildMatrix(
     },
   );
   const ranked: { route: Route; delta: bigint; cost: bigint }[] = [];
-  const matrix = quotes.map((buy) =>
-    quotes.map((sell) => {
-      if (buy === sell || buy.status !== "fresh" || sell.status !== "fresh")
-        return null;
-      const ask = decimal(buy.ask)!;
-      const bid = decimal(sell.bid)!;
-      const cost = ask * (basis + decimal(buy.feeBps)!);
-      const delta = bid * (basis - decimal(sell.feeBps)!) - cost;
+  const legs = quotes.map((q) => {
+    if (q.status !== "fresh") return null;
+    const bid = decimal(q.bid)!;
+    const ask = decimal(q.ask)!;
+    const fee = decimal(q.feeBps)!;
+    return {
+      exchange: q.exchange,
+      bid,
+      ask,
+      cost: ask * (basis + fee),
+      proceeds: bid * (basis - fee),
+    };
+  });
+  const matrix = legs.map((buy) =>
+    legs.map((sell) => {
+      if (!buy || !sell || buy === sell) return null;
+      const { cost, ask } = buy;
+      const { bid } = sell;
+      const delta = sell.proceeds - cost;
       const route = {
         buy: buy.exchange,
         sell: sell.exchange,
