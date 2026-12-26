@@ -23,12 +23,13 @@
     "./widget.js": "./dist/widget.js"
   },
   "scripts": {
-    "build": "tsc && esbuild src/widget.ts --bundle --target=es2020 --format=iife --minify --outfile=dist/widget.js",
+    "build": "tsc && esbuild src/widget.ts --bundle --target=es2020 --format=iife --loader:.css=text --minify --outfile=dist/widget.js",
     "typecheck": "tsc --noEmit",
     "lint": "prettier --check .",
     "test": "npm run build && node --test test/*.test.mjs",
     "test:live": "node scripts/live.mjs",
-    "verify:package": "npm run build && node scripts/verify-package.mjs"
+    "verify:package": "npm run build && node scripts/verify-package.mjs",
+    "prepack": "npm run build"
   },
   "dependencies": {
     "@siebly/htx-api": "1.2.1",
