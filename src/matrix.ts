@@ -94,18 +94,12 @@ function formatBps(delta: bigint, cost: bigint) {
   );
 }
 
-export function buildMatrix(
-  inputs: Quote[],
-  {
-    symbol = "BTC",
-    fees = {},
-    now = Date.now(),
-    maxAgeMs = 30000,
-    top = 5,
-  }: MatrixOptions = {},
-): Snapshot {
-  symbol = validateSymbol(symbol);
-  validateExchanges(inputs.map((q) => q.exchange));
+export function validateOptions({
+  fees = {},
+  now = Date.now(),
+  maxAgeMs = 30000,
+  top = 5,
+}: MatrixOptions) {
   if (
     !Number.isSafeInteger(maxAgeMs) ||
     maxAgeMs < 0 ||
@@ -119,6 +113,21 @@ export function buildMatrix(
     if (!Object.hasOwn(venues, id) || fee === undefined || fee >= basis)
       throw new Error("Expected taker fees from 0 to below 10000 bps");
   }
+}
+
+export function buildMatrix(
+  inputs: Quote[],
+  {
+    symbol = "BTC",
+    fees = {},
+    now = Date.now(),
+    maxAgeMs = 30000,
+    top = 5,
+  }: MatrixOptions = {},
+): Snapshot {
+  symbol = validateSymbol(symbol);
+  validateExchanges(inputs.map((q) => q.exchange));
+  validateOptions({ fees, now, maxAgeMs, top });
   const quotes: Snapshot["quotes"] = inputs.map(
     ({ exchange, bid, ask, timestamp }) => {
       const info = {

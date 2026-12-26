@@ -144,3 +144,36 @@ test("all ten SDKs issue public loopback requests and normalize both sides", asy
   assert.equal(partial.quotes[2].status, "missing");
   assert.ok(partial.matrix[2].every((cell) => cell === null));
 });
+
+test("server shares a snapshot across embeds, refreshes and only serves read-only paths", async (t) => {
+  const { clients } = await fixture(t);
+  const { matrixServer } = await import("../dist/server.js");
+  const server = matrixServer(createFeed({}, clients), 100);
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => server.close());
+  const root = "http://127.0.0.1:" + server.address().port;
+  const api = root + "/api/matrix.json";
+  const [one, two] = await Promise.all([fetch(api), fetch(api)]);
+  assert.equal(one.headers.get("access-control-allow-origin"), "*");
+  const snapshot = await one.json();
+  assert.deepEqual(await two.json(), snapshot);
+  assert.equal(snapshot.matrix.flat().filter(Boolean).length, 90);
+  await new Promise((resolve) => setTimeout(resolve, 110));
+  assert.ok(
+    (await (await fetch(api)).json()).generatedAt > snapshot.generatedAt,
+  );
+  for (const path of ["/", "/demo/index.html"]) {
+    const html = await (await fetch(root + path)).text();
+    assert.match(
+      html,
+      /<arb-spread-matrix src="\/api\/matrix.json" refresh-ms="100">/,
+    );
+  }
+  assert.match(
+    await (await fetch(root + "/dist/widget.js")).text(),
+    /arb-spread-matrix/,
+  );
+  assert.equal((await fetch(api, { method: "POST" })).status, 405);
+  assert.equal((await fetch(root + "/package.json")).status, 404);
+});

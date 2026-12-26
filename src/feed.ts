@@ -12,6 +12,7 @@ import {
   buildMatrix,
   exchanges,
   validateSymbol,
+  validateOptions,
   validateExchanges,
   type Exchange,
   type MatrixOptions,
@@ -136,6 +137,7 @@ export function createFeed(
   const { exchanges: ids = exchanges, fees, top, maxAgeMs } = options;
   const symbol = validateSymbol(options.symbol ?? "BTC");
   validateExchanges(ids);
+  validateOptions(options);
   return async () => {
     const quotes = await Promise.all(
       ids.map(async (exchange) => {
